@@ -1,5 +1,5 @@
 // Offline support: cache the app shell; network-first for HTML so updates arrive quickly.
-const VERSION = 'fitstreak-v2';
+const VERSION = 'fitstreak-v3';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/store.js', './js/utils.js', './js/ui.js', './js/gamify.js', './js/charts.js',

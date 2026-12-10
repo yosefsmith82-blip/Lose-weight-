@@ -109,9 +109,22 @@ const RAW = [
   ['Protein shake, ready-to-drink', '1 bottle (11 oz)', 160, 30, 5, 3, 'Drinks'],
 ];
 
-export const FOODS = RAW.map(([name, serving, cal, protein, carbs, fat, cat], i) => ({
-  id: 'f' + i, name, serving, cal, protein, carbs, fat, cat, source: 'builtin',
-}));
+// Packaged products with exact label values (matched by barcode before any online lookup).
+const PRODUCTS = [
+  { id: 'p-oats-cinnamon', name: 'Oats Overnight – Cinnamon Roll', brand: 'Oats Overnight', serving: '1 pouch (68 g)', servingG: 68,
+    cal: 260, protein: 20, carbs: 34, fat: 6, fiber: 6, sugar: 8, sodium: 300, barcode: '810090750569', cat: 'Breakfast' },
+];
+
+export const FOODS = [
+  ...PRODUCTS.map(p => ({ ...p, source: 'builtin' })),
+  ...RAW.map(([name, serving, cal, protein, carbs, fat, cat], i) => ({
+    id: 'f' + i, name, serving, cal, protein, carbs, fat, cat, source: 'builtin',
+  })),
+];
+
+export function foodByBarcode(code) {
+  return FOODS.find(f => f.barcode && f.barcode === code) || null;
+}
 
 export const FOOD_CATEGORIES = [...new Set(FOODS.map(f => f.cat))];
 

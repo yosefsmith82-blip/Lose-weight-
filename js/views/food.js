@@ -2,7 +2,7 @@
 
 import * as store from '../store.js';
 import * as gamify from '../gamify.js';
-import { FOODS, FOOD_CATEGORIES, MEALS, defaultMeal } from '../data/foods.js';
+import { FOODS, FOOD_CATEGORIES, MEALS, defaultMeal, foodByBarcode } from '../data/foods.js';
 import { foodTotals } from '../nutrition.js';
 import { startScan, scanImageFile, lookupBarcode, searchFoods } from '../scanner.js';
 import { ring, barChart } from '../charts.js';
@@ -476,7 +476,7 @@ export function scanSheet(meal = defaultMeal()) {
         try { navigator.vibrate?.(60); } catch { /* noop */ }
         // 1) Your own saved foods first
         const s = store.get();
-        const mine = s.customFoods.find(f => f.barcode === code) || s.recentFoods.find(f => f.barcode === code);
+        const mine = s.customFoods.find(f => f.barcode === code) || s.recentFoods.find(f => f.barcode === code) || foodByBarcode(code);
         let product = mine || null;
         if (!product) {
           try { product = await lookupBarcode(code); } catch (e) {
@@ -544,6 +544,38 @@ function trends() {
         <h3>Calories (14 days)</h3>${barChart(data.map(d => ({ key: d.key, value: Math.round(d.cal) })), { goal: p.calorieGoal, goalIsMax: true, color: 'var(--orange)' })}
         <h3>Protein (14 days)</h3>${barChart(data.map(d => ({ key: d.key, value: Math.round(d.protein) })), { goal: p.proteinGoal, color: 'var(--red)' })}
         <p class="muted small">Bars turn red when you go over your calorie goal and gold when you hit your protein goal.</p>`;
+    },
+  });
+}
+
+// ─────────────────────────── Food links ───────────────────────────
+// A link like  …/#addfood=<code>&days=2026-12-10,2026-12-11  opens a confirm screen
+// that adds the food to those days with one tap.
+export function addFoodFromLink(food, days) {
+  const t = dateKey();
+  const valid = days.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && k >= addDays(t, -7) && k <= addDays(t, MAX_FUTURE));
+  const first = valid[0] || t;
+  sheet({
+    title: 'Add this food?',
+    render(b, close) {
+      b.innerHTML = `
+        <div class="product-head"><div class="product-img ph">🥣</div>
+          <div><h3 style="margin:0">${esc(food.name)}</h3><div class="muted small">${food.brand ? esc(food.brand) + ' · ' : ''}${esc(food.serving)}</div></div></div>
+        ${nutritionGrid(food, 1)}
+        <label class="field"><span>Meal</span><select id="lf-meal">${MEALS.map(m => `<option value="${m.id}" ${m.id === (food.meal || 'breakfast') ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label>
+        ${dayChipsHTML('lf-days', first)}
+        <button class="btn primary block big" id="lf-add">Add</button>`;
+      const wrap = b.querySelector('#lf-days');
+      valid.forEach(k => wrap.querySelector(`[data-day="${k}"]`)?.classList.add('on'));
+      const getDays = bindDayChips(b, 'lf-days');
+      const upd = () => { const n = getDays().length; b.querySelector('#lf-add').textContent = n > 1 ? `Add to ${n} days` : 'Add'; };
+      wrap.addEventListener('click', () => setTimeout(upd)); upd();
+      b.querySelector('#lf-add').onclick = () => {
+        const ds = getDays();
+        ds.forEach(k => logFood(food, { meal: b.querySelector('#lf-meal').value, key: k }));
+        toast(`Added ${food.name} to ${daysLabel(ds)}`, { icon: '✅', ms: 3500 });
+        close(); window.fsRefresh();
+      };
     },
   });
 }

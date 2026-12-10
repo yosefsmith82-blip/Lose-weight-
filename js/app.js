@@ -6,6 +6,21 @@ import { $, $$, dateKey } from './utils.js';
 import { toast, celebrate } from './ui.js';
 import { addFriend } from './friends.js';
 import { friendAddedPrompt } from './views/friends.js';
+import { addFoodFromLink } from './views/food.js';
+import { FOODS } from './data/foods.js';
+
+/** A food link carries either a built-in food id, or base64url JSON with the label values. */
+function parseFoodLink(v) {
+  const builtin = FOODS.find(f => f.id === v);
+  if (builtin) return builtin;
+  try {
+    const d = JSON.parse(decodeURIComponent(escape(atob(v.replace(/-/g, '+').replace(/_/g, '/')))));
+    const n = x => (Number.isFinite(Number(x)) && Number(x) >= 0 && Number(x) < 10000 ? Number(x) : 0);
+    if (!d.name) return null;
+    return { name: String(d.name).slice(0, 80), brand: String(d.brand || '').slice(0, 40), serving: String(d.serving || '1 serving').slice(0, 40),
+      cal: n(d.cal), protein: n(d.protein), carbs: n(d.carbs), fat: n(d.fat), fiber: n(d.fiber), sugar: n(d.sugar), sodium: n(d.sodium), source: 'link' };
+  } catch { return null; }
+}
 
 import * as home from './views/home.js';
 import * as train from './views/train.js';
@@ -55,6 +70,16 @@ function render() {
       if (store.get().onboarded) setTimeout(() => friendAddedPrompt(friend, isNew), 300);
       else { store.get().pendingFriendPrompt = { id: friend.id, isNew }; store.save(); }
     } catch (e) { toast(e.message, { type: 'error', icon: '⚠️' }); }
+  }
+
+  // Food links: #addfood=<id or base64 json>&days=YYYY-MM-DD,YYYY-MM-DD
+  if (location.hash.startsWith('#addfood=')) {
+    const qs = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, '', location.pathname + location.search + '#/food');
+    const food = parseFoodLink(qs.get('addfood') || '');
+    const days = (qs.get('days') || '').split(',').filter(Boolean);
+    if (food) setTimeout(() => (store.get().onboarded ? addFoodFromLink(food, days) : toast('Finish setup, then open the food link again', { icon: 'ℹ️' })), 300);
+    else toast("That food link didn't work", { icon: '⚠️', type: 'error' });
   }
 
   const { name, params, query } = parseHash();
