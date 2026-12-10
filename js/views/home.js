@@ -7,6 +7,8 @@ import { PROGRAM_BY_ID, dayMinutes, dayMuscles } from '../data/programs.js';
 import { MUSCLES, EX_BY_ID } from '../data/exercises.js';
 import { foodTotals } from '../nutrition.js';
 import { exportBackup, needsBackupReminder, daysSinceBackup } from '../backup.js';
+import { quoteOfDay } from '../data/quotes.js';
+import { lastNDays, avg as avgOf } from '../utils.js';
 import { ring, lineChart } from '../charts.js';
 import { w, wFmt, unit } from '../ui.js';
 import { dateKey, weekStart, addDays, esc, fmtNum, greeting, parseKey } from '../utils.js';
@@ -58,10 +60,17 @@ export function render(el) {
       <h1 class="h-title">${esc(p.name || 'Athlete')} ${p.avatar ? esc(p.avatar) : ''}</h1>
     </div>
     <div class="row gap-s">
+      <button class="chip-stat" data-go="calendar" aria-label="Calendar">📅</button>
       <button class="chip-stat" data-go="progress" title="Streak freezes">🧊 ${s.freezes}</button>
       <button class="avatar-btn" data-go="profile" aria-label="Profile">${esc(p.avatar || (p.name ? p.name[0].toUpperCase() : '👤'))}</button>
     </div>
   </header>
+
+  <section class="card quote-card">
+    <div class="eyebrow">Today's motivation</div>
+    <p class="quote">“${esc(quoteOfDay(today))}”</p>
+    ${p.why ? `<div class="why"><span>🎯</span><div><div class="eyebrow">My why</div>${esc(p.why)}</div></div>` : `<button class="link" id="add-why">🎯 Add your “why” — the reason you started</button>`}
+  </section>
 
   <section class="card streak-card ${flameClass}">
     <div class="streak-main">
@@ -173,10 +182,13 @@ export function render(el) {
         ${change !== null ? `<div class="stat-chip ${change <= 0 ? 'good' : 'bad'}">${change <= 0 ? '▼' : '▲'} ${fmtNum(Math.abs(change), 1)} ${unit()}<small>since start</small></div>` : ''}
         ${toGoal !== null ? `<div class="stat-chip">${fmtNum(Math.abs(toGoal), 1)} ${unit()}<small>${(p.goal === 'gain' ? toGoal >= 0 : toGoal <= 0) ? 'past goal 🎯' : 'to goal'}</small></div>` : ''}
       </div>
+      ${projection(series, p)}
       ${p.goalWeight ? `<div class="progress thick"><div style="width:${(goalPct * 100).toFixed(0)}%"></div></div><div class="muted small">${Math.round(goalPct * 100)}% of the way to ${fmtNum(p.goalWeight, 1)} ${unit()}</div>` : ''}
       ${lineChart(series.slice(-30).map(x => ({ key: x.key, value: w(x.value, x.unit) })), { height: 130, goal: p.goalWeight || null, unit: unit(), digits: 1 })}
     ` : `<p class="muted">No weigh-ins yet. Weigh yourself first thing in the morning for the most consistent numbers.</p><button class="btn ghost block" data-go="log">⚖️ Add your first weigh-in</button>`}
   </section>
+
+  ${weeklyRecap()}
 
   <section class="card">
     <div class="row between"><h3>Achievements</h3><button class="link" data-go="progress">See all</button></div>
@@ -194,6 +206,7 @@ export function render(el) {
   `;
 
   el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+  el.querySelector('#add-why')?.addEventListener('click', addWhy);
   el.querySelector('#backup-now')?.addEventListener('click', async () => { if (await exportBackup()) window.fsRefresh(); });
   el.querySelector('#start-workout')?.addEventListener('click', () => go('workout?new=1'));
   el.querySelector('#rest-day')?.addEventListener('click', () => {
@@ -214,3 +227,81 @@ function compactNum(n) {
 }
 
 void wFmt;
+
+// ───────────── Motivation helpers ─────────────
+import { sheet, toast } from '../ui.js';
+
+function addWhy() {
+  sheet({
+    title: 'Why did you start?',
+    render(b, close) {
+      b.innerHTML = `<p class="muted small" style="margin-top:0">Write the real reason. On hard days, this is what you'll see first when you open the app.</p>
+        <textarea id="why-in" rows="3" maxlength="200" placeholder="e.g. Feel confident, have more energy for my family, live longer"></textarea>
+        <button class="btn primary block" id="why-save" style="margin-top:12px">Save</button>`;
+      setTimeout(() => b.querySelector('#why-in').focus(), 250);
+      b.querySelector('#why-save').onclick = () => {
+        const v = b.querySelector('#why-in').value.trim();
+        if (!v) return;
+        store.updateProfile({ why: v });
+        toast('Saved — this is your fuel 🔥', { icon: '🎯' });
+        close(); window.fsRefresh();
+      };
+    },
+  });
+}
+
+/** "At this pace you'll hit your goal around …" from the last 28 days of weigh-ins (linear fit). */
+function projection(series, p) {
+  if (!p.goalWeight) return '';
+  const cutoff = lastNDays(28)[0];
+  const pts = series.filter(x => x.key >= cutoff).map(x => ({ t: parseKey(x.key).getTime() / 86400000, v: w(x.value, x.unit) }));
+  if (pts.length < 4 || pts[pts.length - 1].t - pts[0].t < 7) return `<p class="muted small">📈 Log your weight a few times a week and I'll predict when you'll hit your goal.</p>`;
+  const n = pts.length, mt = pts.reduce((a, x) => a + x.t, 0) / n, mv = pts.reduce((a, x) => a + x.v, 0) / n;
+  const slope = pts.reduce((a, x) => a + (x.t - mt) * (x.v - mv), 0) / pts.reduce((a, x) => a + (x.t - mt) ** 2, 0);
+  const cur = pts[n - 1].v;
+  const perWeek = slope * 7;
+  const losing = p.goalWeight < cur;
+  if ((losing && slope >= -0.001) || (!losing && slope <= 0.001)) {
+    return `<p class="projection">📈 Trend: ${perWeek >= 0 ? '+' : ''}${fmtNum(perWeek, 1)} ${unit()}/week. ${losing ? 'Tighten up calories a little to get the scale moving down.' : ''}</p>`;
+  }
+  const days = (p.goalWeight - cur) / slope;
+  if (days > 3650) return '';
+  const when = new Date(Date.now() + days * 86400000).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: days > 300 ? 'numeric' : undefined });
+  return `<p class="projection">🎯 Losing ${fmtNum(Math.abs(perWeek), 1)} ${unit()}/week — at this pace you'll hit <b>${fmtNum(p.goalWeight, 1)} ${unit()}</b> around <b>${when}</b>.</p>`;
+}
+
+/** Last 7 days vs the 7 before. */
+function weeklyRecap() {
+  const cur = lastNDays(7), prev = lastNDays(7, addDays(dateKey(), -7));
+  const stat = (keys) => {
+    const days = keys.map(k => store.peekDay(k));
+    const wts = keys.map(k => store.peekDay(k)).filter(d => d?.weight).map(d => w(d.weight, d.weightUnit));
+    return {
+      workouts: store.get().workouts.filter(x => x.date >= keys[0] && x.date <= keys[6]).length,
+      steps: avgOf(days.map(d => d?.steps).filter(Boolean)),
+      cal: avgOf(days.map(d => foodTotals(d?.foods || []).cal).filter(Boolean)),
+      sleep: avgOf(days.map(d => d?.sleep?.hours).filter(Boolean)),
+      weight: avgOf(wts),
+    };
+  };
+  const a = stat(cur), b = stat(prev);
+  if (!a.workouts && !a.steps && !a.cal && !a.weight) return '';
+  const cmp = (x, y, goodUp = true, digits = 0) => {
+    if (x == null) return '<span class="muted">–</span>';
+    if (y == null || !y) return `<b>${fmtNum(x, digits)}</b>`;
+    const diff = x - y;
+    const good = goodUp ? diff >= 0 : diff <= 0;
+    return `<b>${fmtNum(x, digits)}</b> <small class="${good ? 'up' : 'down'}">${diff >= 0 ? '▲' : '▼'}${fmtNum(Math.abs(diff), digits)}</small>`;
+  };
+  const losing = (store.profile().goal || 'lose') === 'lose';
+  return `<section class="card recap">
+    <div class="row between"><h3>📊 Your week</h3><span class="muted small">vs previous 7 days</span></div>
+    <div class="recap-grid">
+      <div><small>Workouts</small>${cmp(a.workouts, b.workouts)}</div>
+      <div><small>Avg steps</small>${cmp(a.steps, b.steps)}</div>
+      <div><small>Avg calories</small>${cmp(a.cal, b.cal, !losing)}</div>
+      <div><small>Avg sleep</small>${cmp(a.sleep, b.sleep, true, 1)}</div>
+      <div><small>Avg weight</small>${cmp(a.weight, b.weight, !losing, 1)}</div>
+    </div>
+  </section>`;
+}

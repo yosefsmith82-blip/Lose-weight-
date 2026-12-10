@@ -154,7 +154,7 @@ function exerciseCard(x, xi, wk) {
         <div class="muted small">${e.track === 'cardio' ? `Target: ${esc(x.target.reps)}` : `Target: ${x.target.sets} × ${esc(x.target.reps)} · rest ${x.target.rest}s`}</div>
         ${x.last ? `<div class="small last-time">Last time: ${x.last.map(st => e.track === 'weight' ? `${fmtNum(st.weight, 1)}×${st.reps}` : e.track === 'cardio' ? `${st.reps} min` : e.track === 'time' ? `${st.reps}s` : st.reps).join(', ')}</div>` : ''}
       </div>
-      <a class="video-btn" href="${e.video}" target="_blank" rel="noopener" title="Watch how-to video">▶</a>
+      <a class="video-btn" href="${e.video}" target="_blank" rel="noopener" title="Watch how-to video on YouTube">▶ Video</a>
       <button class="icon-btn" data-ex-menu="${xi}" aria-label="Exercise options">⋯</button>
     </div>`;
 
@@ -348,7 +348,7 @@ function exerciseMenu(xi) {
       b.innerHTML = `
         <div class="menu-list">
           <button data-a="info">📖 Instructions & tips</button>
-          <a href="${e.video}" target="_blank" rel="noopener">▶ Watch how-to video</a>
+          <a href="${e.video}" target="_blank" rel="noopener">▶ Watch how-to video on YouTube</a>
           <button data-a="swap">🔄 Swap exercise</button>
           ${xi > 0 ? '<button data-a="up">↑ Move up</button>' : ''}
           ${xi < wk.exercises.length - 1 ? '<button data-a="down">↓ Move down</button>' : ''}

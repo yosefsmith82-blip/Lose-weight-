@@ -63,7 +63,7 @@ function renderPlan(body) {
             return `<li data-ex="${r.ex.id}">
               <div class="grow"><div class="ex-name">${esc(r.ex.name)}</div>
               <div class="muted small">${r.ex.track === 'cardio' ? `${esc(String(r.reps))}` : `${r.sets} sets × ${esc(String(r.reps))} reps`}${r.rest && r.ex.track !== 'cardio' ? ` · rest ${r.rest}s` : ''}</div></div>
-              <a class="video-btn" href="${r.ex.video}" target="_blank" rel="noopener" title="Watch how-to video">▶</a>
+              <a class="video-btn" href="${r.ex.video}" target="_blank" rel="noopener" title="Watch how-to video on YouTube">▶ Video</a>
             </li>`;
           }).join('')}
         </ol>
@@ -136,7 +136,7 @@ function renderLibrary(body) {
           <div class="muted small">${MUSCLES[e.muscle]} · ${EQUIPMENT[e.equipment] || ''} · ${e.track === 'cardio' ? esc(e.reps) : `${e.sets}×${esc(e.reps)}`}</div>
           ${prs[e.id] ? `<div class="small pr-tag">🏆 PR ${fmtNum(w(prs[e.id].weight, prs[e.id].unit), 1)} ${unit()} × ${prs[e.id].reps}</div>` : ''}
         </div>
-        <a class="video-btn" href="${e.video}" target="_blank" rel="noopener" title="Watch video">▶</a>
+        <a class="video-btn" href="${e.video}" target="_blank" rel="noopener" title="Watch how-to video on YouTube">▶ Video</a>
       </div>`).join('') : emptyState('🔍', 'No matches', 'Try a different search or muscle group.');
     list.querySelectorAll('.lib-item').forEach(it => it.addEventListener('click', ev => { if (!ev.target.closest('a')) showExercise(it.dataset.ex); }));
   };
@@ -180,7 +180,7 @@ export function showExercise(id) {
             <span class="pill subtle">${EQUIPMENT[e.equipment] || ''}</span>
             <span class="pill subtle">${esc(e.difficulty)}</span>
           </div>
-          <a class="btn video-big block" href="${e.video}" target="_blank" rel="noopener">▶ Watch how-to video</a>
+          <a class="btn video-big block" href="${e.video}" target="_blank" rel="noopener">▶ Watch how-to video on YouTube</a>
           <div class="presc">
             ${e.track === 'cardio'
               ? `<div><b>${esc(e.reps)}</b><small>duration</small></div>`

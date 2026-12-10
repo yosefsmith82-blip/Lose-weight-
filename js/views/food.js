@@ -14,7 +14,7 @@ const MAX_FUTURE = 14; // days ahead you can plan meals
 let viewDate = dateKey();
 
 export function render(el, { query }) {
-  if (query.get('date')) viewDate = query.get('date');
+  if (query.get('date')) { viewDate = query.get('date'); history.replaceState(null, '', '#/food'); }
   if (viewDate > addDays(dateKey(), MAX_FUTURE)) viewDate = dateKey();
   const isFuture = viewDate > dateKey();
   const p = store.profile();
@@ -25,7 +25,7 @@ export function render(el, { query }) {
 
   el.innerHTML = `
     <header class="topbar"><h1 class="h-title">Food</h1>
-      <button class="btn small ghost" id="history-btn">📊 Trends</button></header>
+      <div class="row gap-s"><button class="btn small ghost" onclick="fsGo('calendar')">📅</button><button class="btn small ghost" id="history-btn">📊 Trends</button></div></header>
     ${dateNav(viewDate, { maxFuture: MAX_FUTURE })}
     ${isFuture ? `<div class="callout plan-banner">📅 <b>Planning ahead for ${esc(friendlyDay(viewDate))}.</b> Foods you add here are pre-logged and will count toward that day's calories. Tap the date to jump back to today.</div>` : ''}
 

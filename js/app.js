@@ -30,6 +30,7 @@ import * as log from './views/log.js';
 import * as friends from './views/friends.js';
 import * as profile from './views/profile.js';
 import * as progress from './views/progress.js';
+import * as calendar from './views/calendar.js';
 import { runOnboarding } from './views/onboarding.js';
 
 const ROUTES = {
@@ -41,6 +42,7 @@ const ROUTES = {
   friends: { view: friends, nav: 'friends', title: 'Friends' },
   profile: { view: profile, nav: null, title: 'Profile' },
   progress: { view: progress, nav: null, title: 'Progress' },
+  calendar: { view: calendar, nav: null, title: 'Calendar' },
 };
 
 let current = null;

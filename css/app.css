@@ -266,7 +266,7 @@ button.card:active { transform: scale(.985); }
 .ex-list li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
 .ex-list li::before { counter-increment: ex; content: counter(ex); width: 24px; height: 24px; border-radius: 8px; background: var(--surface-2); display: grid; place-items: center; font-size: .75rem; font-weight: 800; flex: none; }
 .ex-name { font-weight: 800; }
-.video-btn { width: 38px; height: 38px; border-radius: 12px; background: var(--red); color: #fff; display: grid; place-items: center; text-decoration: none; font-size: .9rem; flex: none; box-shadow: 0 3px 0 #c93838; }
+.video-btn { min-width: 38px; height: 38px; padding: 0 10px; font-weight: 900; font-size: .78rem !important; white-space: nowrap; border-radius: 12px; background: var(--red); color: #fff; display: grid; place-items: center; text-decoration: none; font-size: .9rem; flex: none; box-shadow: 0 3px 0 #c93838; }
 .video-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #c93838; }
 .routine-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .program-option { margin-bottom: 10px; }
@@ -613,3 +613,41 @@ body.can-install .install-only { display: flex; }
 .backup-card { border-color: var(--gold); background: linear-gradient(135deg, var(--gold-soft), transparent), var(--surface); }
 .safety { list-style: none; padding: 0; margin: 8px 0; }
 .safety li { padding: 6px 0; font-size: .9rem; }
+
+/* Motivation */
+.quote-card { background: linear-gradient(135deg, rgba(206,130,255,.18), rgba(28,176,246,.10)), var(--surface); border-color: rgba(206,130,255,.4); }
+.quote { font-size: 1.12rem; font-weight: 800; line-height: 1.35; margin: 6px 0 10px; }
+.why { display: flex; gap: 10px; align-items: flex-start; background: var(--surface-2); border-radius: 12px; padding: 10px; font-weight: 700; font-size: .92rem; }
+.why > span { font-size: 1.3rem; }
+.projection { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: .9rem; }
+.recap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 8px; }
+.recap-grid > div { background: var(--surface-2); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.recap-grid small { color: var(--text-dim); font-weight: 700; font-size: .72rem; }
+.recap-grid b { font-size: 1.1rem; }
+.recap-grid .up { color: var(--accent); font-weight: 800; }
+.recap-grid .down { color: var(--orange); font-weight: 800; }
+
+/* Calendar */
+.month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.month-nav h2 { margin: 0; }
+.month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.month-grid.head { margin-bottom: 6px; }
+.month-grid.head span { text-align: center; font-size: .72rem; font-weight: 800; color: var(--text-dim); }
+.cal-cell { aspect-ratio: 1; border-radius: 12px; border: 2px solid transparent; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 2px; }
+.cal-num { font-weight: 900; font-size: .95rem; }
+.cal-icons { font-size: .62rem; line-height: 1; min-height: .7rem; }
+.cal-cell.workout { background: rgba(255,150,0,.28); }
+.cal-cell.logged { background: var(--accent-soft); }
+.cal-cell.frozen { background: var(--blue-soft); }
+.cal-cell.missed { background: var(--surface); border-color: var(--border); }
+.cal-cell.future { background: transparent; border-color: var(--border); opacity: .6; }
+.cal-cell.planned { background: transparent; border: 2px dashed var(--blue); }
+.cal-cell.today { border-color: var(--text) !important; }
+.cal-dot.planned { background: transparent; border: 2px dashed var(--blue); }
+.day-quote { font-style: italic; color: var(--text-dim); margin: 12px 0 4px; }
+.day-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: .92rem; }
+.day-sub { margin: -4px 0 4px 30px; }
+.day-meal { margin: 8px 0; }
+.day-food { display: flex; gap: 8px; font-size: .88rem; padding: 4px 0; }
+.day-workout { margin-bottom: 8px; }
+.day-notes { margin-top: 10px; }

@@ -21,7 +21,8 @@ const BRISTOL = [
 const MOODS = ['😫', '😕', '😐', '🙂', '😄'];
 const ENERGY = ['🪫', '😴', '⚡', '⚡⚡', '🚀'];
 
-export function render(el) {
+export function render(el, { query } = { query: new URLSearchParams() }) {
+  if (query?.get('date')) { viewDate = query.get('date'); history.replaceState(null, '', '#/log'); }
   if (viewDate > dateKey()) viewDate = dateKey();
   const p = store.profile();
   const d = store.day(viewDate, false) || store.emptyDay();
@@ -34,7 +35,7 @@ export function render(el) {
   const bathroomToday = (d.bathroom?.log || []);
 
   el.innerHTML = `
-    <header class="topbar"><h1 class="h-title">Body log</h1><button class="btn small ghost" onclick="fsGo('progress')">📈 Charts</button></header>
+    <header class="topbar"><h1 class="h-title">Body log</h1><div class="row gap-s"><button class="btn small ghost" onclick="fsGo('calendar')">📅</button><button class="btn small ghost" onclick="fsGo('progress')">📈 Charts</button></div></header>
     ${dateNav(viewDate)}
     <p class="muted small center" style="margin-top:-4px">Everything saves automatically. 🔒 Private — friends only ever see your steps.</p>
 

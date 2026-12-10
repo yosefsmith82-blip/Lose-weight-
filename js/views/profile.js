@@ -47,6 +47,7 @@ export function render(el) {
         <label class="field"><span>Start weight (${u})</span><input type="number" inputmode="decimal" step="0.1" id="startWeight" value="${p.startWeight ?? ''}"></label>
         <label class="field"><span>Goal weight (${u})</span><input type="number" inputmode="decimal" step="0.1" id="goalWeight" value="${p.goalWeight ?? ''}"></label>
       </div>
+      <label class="field"><span>🎯 My why — the reason I started (shown on Home every day)</span><textarea id="why" rows="2" maxlength="200" placeholder="e.g. I want to keep up with my kids and feel confident at the beach">${esc(p.why || '')}</textarea></label>
       <label class="field"><span>Activity level</span><select id="activity">${Object.entries(ACTIVITY).map(([k, a]) => `<option value="${k}" ${p.activity === k ? 'selected' : ''}>${a.label} — ${a.desc}</option>`).join('')}</select></label>
     </section>
 
@@ -120,6 +121,7 @@ export function render(el) {
   el.querySelector('#hFt')?.addEventListener('change', hChange);
   el.querySelector('#hIn')?.addEventListener('change', hChange);
 
+  el.querySelector('#why').addEventListener('change', e => { store.updateProfile({ why: e.target.value.trim() }); toast('Saved', { icon: '✅', ms: 1000 }); });
   ['sex', 'goal', 'activity'].forEach(id => el.querySelector('#' + id).addEventListener('change', e => { store.updateProfile({ [id]: e.target.value }); window.fsRefresh(); }));
   el.querySelector('#weeklyRate').addEventListener('change', e => { store.updateProfile({ weeklyRate: Number(e.target.value) }); window.fsRefresh(); });
   el.querySelector('#restSeconds').addEventListener('change', e => store.updateProfile({ restSeconds: e.target.value ? Number(e.target.value) : null }));
