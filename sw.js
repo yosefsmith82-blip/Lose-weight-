@@ -1,9 +1,9 @@
 // Offline support: cache the app shell; network-first for HTML so updates arrive quickly.
-const VERSION = 'fitstreak-v4';
+const VERSION = 'fitstreak-v5';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/store.js', './js/utils.js', './js/ui.js', './js/gamify.js', './js/charts.js',
-  './js/scanner.js', './js/friends.js', './js/nutrition.js', './js/backup.js',
+  './js/scanner.js', './js/friends.js', './js/nutrition.js', './js/backup.js', './js/lock.js',
   './js/data/exercises.js', './js/data/programs.js', './js/data/foods.js',
   './js/views/home.js', './js/views/train.js', './js/views/session.js', './js/views/food.js',
   './js/views/log.js', './js/views/friends.js', './js/views/profile.js', './js/views/progress.js', './js/views/onboarding.js', './js/views/calendar.js', './js/data/quotes.js',

@@ -32,6 +32,7 @@ import * as profile from './views/profile.js';
 import * as progress from './views/progress.js';
 import * as calendar from './views/calendar.js';
 import { runOnboarding } from './views/onboarding.js';
+import { showWelcome, setupRelock } from './lock.js';
 
 const ROUTES = {
   home: { view: home, nav: 'home', title: 'Home' },
@@ -159,6 +160,8 @@ async function boot() {
     delete s._freezeEarned; store.save();
   }
 
+  if (s.onboarded) showWelcome();
+  setupRelock(() => refresh());
   if (!s.onboarded) runOnboarding().then(() => {
     refresh();
     const pend = store.get().pendingFriendPrompt;

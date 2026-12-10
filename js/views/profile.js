@@ -5,6 +5,7 @@ import { go, applyTheme, promptInstall, isStandalone } from '../app.js';
 import { ACTIVITY, recommend, bmi, bmiLabel } from '../nutrition.js';
 import { editMe } from './friends.js';
 import { exportBackup, daysSinceBackup } from '../backup.js';
+import { lockSettings, setPin, enrollFaceId, faceIdAvailable, disableLock, setRelock, showWelcome } from '../lock.js';
 import { sheet, toast, confirmDialog, unit, w, heightDisplay } from '../ui.js';
 import { esc, fmtNum, toKg, fromKg, dateKey } from '../utils.js';
 
@@ -75,6 +76,21 @@ export function render(el) {
     </section>
 
     <section class="card">
+      <h3>🔐 Privacy & lock</h3>
+      <label class="toggle-row"><input type="checkbox" id="welcomeScreen" ${p.welcomeScreen !== false ? 'checked' : ''}><span>👋 Show welcome screen when I open the app</span></label>
+      <button class="btn ghost small" id="preview-welcome">Preview welcome screen</button>
+      ${lockSettings().enabled ? `
+        <p class="accent-text">🔒 App lock is ON${lockSettings().faceId ? ' — Face ID + PIN' : ' — PIN'}</p>
+        ${lockSettings().faceId ? '' : '<button class="btn primary block" id="lock-face">🙂 Add Face ID unlock</button>'}
+        <label class="field"><span>Lock again after the app is closed for</span><select id="relock">${[[0, 'Immediately'], [1, '1 minute'], [5, '5 minutes'], [15, '15 minutes'], [60, '1 hour']].map(([v, l]) => `<option value="${v}" ${lockSettings().relock === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <div class="row gap"><button class="btn ghost grow" id="lock-change">Change PIN</button><button class="btn danger ghost grow" id="lock-off">Turn off lock</button></div>
+      ` : `
+        <p class="muted small">Lock FitStreak so only you can open it. Uses <b>Face ID</b> (a passkey saved in your Apple ID's iCloud Keychain) with a 4-digit PIN as backup. Free — no account needed.</p>
+        <button class="btn primary block" id="lock-on">🔒 Turn on app lock</button>
+      `}
+    </section>
+
+    <section class="card">
       <h3>📲 Install the app</h3>
       ${isStandalone() ? '<p class="accent-text">✅ You\'re using the installed app.</p>' : `
         <button class="btn primary block install-only" id="install">Install FitStreak</button>
@@ -121,6 +137,25 @@ export function render(el) {
   el.querySelector('#hFt')?.addEventListener('change', hChange);
   el.querySelector('#hIn')?.addEventListener('change', hChange);
 
+  el.querySelector('#welcomeScreen').addEventListener('change', e => store.updateProfile({ welcomeScreen: e.target.checked }));
+  el.querySelector('#preview-welcome').onclick = () => showWelcome({ force: true });
+  el.querySelector('#lock-on')?.addEventListener('click', async () => {
+    const pin = await askNewPin();
+    if (!pin) return;
+    await setPin(pin);
+    toast('App lock on — PIN set', { icon: '🔒' });
+    if (await faceIdAvailable()) await offerFaceId();
+    window.fsRefresh();
+  });
+  el.querySelector('#lock-face')?.addEventListener('click', async () => { await offerFaceId(true); window.fsRefresh(); });
+  el.querySelector('#relock')?.addEventListener('change', e => setRelock(Number(e.target.value)));
+  el.querySelector('#lock-change')?.addEventListener('click', async () => {
+    const pin = await askNewPin('Choose a new PIN');
+    if (pin) { const keepFace = lockSettings().faceId, cred = lockSettings().credId; await setPin(pin); Object.assign(lockSettings(), { faceId: keepFace, credId: cred }); store.save(); toast('PIN changed', { icon: '🔒' }); }
+  });
+  el.querySelector('#lock-off')?.addEventListener('click', async () => {
+    if (await confirmDialog('Turn off the app lock? Anyone with your phone will be able to open FitStreak.', { ok: 'Turn off' })) { disableLock(); toast('App lock off', { icon: '🔓' }); window.fsRefresh(); }
+  });
   el.querySelector('#why').addEventListener('change', e => { store.updateProfile({ why: e.target.value.trim() }); toast('Saved', { icon: '✅', ms: 1000 }); });
   ['sex', 'goal', 'activity'].forEach(id => el.querySelector('#' + id).addEventListener('change', e => { store.updateProfile({ [id]: e.target.value }); window.fsRefresh(); }));
   el.querySelector('#weeklyRate').addEventListener('change', e => { store.updateProfile({ weeklyRate: Number(e.target.value) }); window.fsRefresh(); });
@@ -199,3 +234,36 @@ function toCSV() {
 }
 
 void unit; void heightDisplay;
+
+// ───────────── Lock setup helpers ─────────────
+function askNewPin(title = 'Create a 4-digit PIN') {
+  return sheet({
+    title,
+    render(b, close) {
+      b.innerHTML = `<p class="muted small" style="margin-top:0">This PIN unlocks FitStreak if Face ID doesn't work. Pick something you won't forget — it can't be recovered.</p>
+        <label class="field"><span>PIN</span><input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="pin1" autocomplete="off"></label>
+        <label class="field"><span>Repeat PIN</span><input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="pin2" autocomplete="off"></label>
+        <button class="btn primary block" id="pin-save">Save PIN</button>`;
+      setTimeout(() => b.querySelector('#pin1').focus(), 250);
+      b.querySelector('#pin-save').onclick = () => {
+        const a = b.querySelector('#pin1').value, c = b.querySelector('#pin2').value;
+        if (!/^\d{4}$/.test(a)) return toast('PIN must be 4 digits', { icon: '✏️' });
+        if (a !== c) return toast("PINs don't match", { icon: '⚠️' });
+        close(a);
+      };
+    },
+  });
+}
+
+async function offerFaceId(direct = false) {
+  if (!direct) {
+    const yes = await confirmDialog('Use Face ID to unlock FitStreak? Your iPhone will ask to save a passkey — tap Continue.', { ok: 'Use Face ID', cancel: 'Just PIN', title: 'Add Face ID?' });
+    if (!yes) return;
+  }
+  try {
+    await enrollFaceId();
+    toast('Face ID unlock is on', { icon: '🙂' });
+  } catch (e) {
+    toast(e.name === 'NotAllowedError' ? 'Face ID setup cancelled' : `Face ID not available here (${e.message})`, { icon: '⚠️', ms: 4000 });
+  }
+}

@@ -651,3 +651,33 @@ body.can-install .install-only { display: flex; }
 .day-food { display: flex; gap: 8px; font-size: .88rem; padding: 4px 0; }
 .day-workout { margin-bottom: 8px; }
 .day-notes { margin-top: 10px; }
+
+/* Welcome + lock screen */
+.welcome { position: fixed; inset: 0; z-index: 150; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 20px);
+  background: radial-gradient(circle at 50% 0%, rgba(255,150,0,.30), transparent 55%), radial-gradient(circle at 100% 100%, rgba(88,204,2,.22), transparent 50%), var(--bg);
+  opacity: 0; transition: opacity .35s ease; overflow-y: auto; }
+.welcome.show { opacity: 1; }
+.welcome-inner { width: 100%; max-width: 420px; text-align: center; transform: translateY(16px); transition: transform .45s cubic-bezier(.2,.9,.3,1); }
+.welcome.show .welcome-inner { transform: none; }
+.welcome-avatar { font-size: 4.4rem; animation: pop .6s cubic-bezier(.2,1.6,.4,1); }
+.welcome-greet { color: var(--text-dim); font-weight: 800; margin-top: 6px; }
+.welcome-title { font-size: 2rem; margin: 2px 0 16px; }
+.welcome-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.welcome-stats > div { background: var(--surface); border: 2px solid var(--border); border-radius: 16px; padding: 10px 4px; display: flex; flex-direction: column; }
+.welcome-stats b { font-size: 1.15rem; }
+.welcome-stats small { color: var(--text-dim); font-weight: 700; font-size: .72rem; }
+.welcome-quote { font-size: 1.08rem; font-weight: 800; line-height: 1.4; margin: 6px 4px 10px; }
+.welcome-why { color: var(--text-dim); font-weight: 700; font-size: .92rem; margin-bottom: 18px; }
+.lock-zone { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.lock-ico { font-size: 2rem; }
+.pin-dots { display: flex; gap: 14px; justify-content: center; margin: 4px 0 12px; }
+.pin-dots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--text-dim); }
+.pin-dots i.on { background: var(--accent); border-color: var(--accent); }
+.pin-dots.shake { animation: shake .4s; }
+@keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 12px; justify-content: center; }
+.pin-pad button { height: 64px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); font-size: 1.5rem; font-weight: 800; }
+.pin-pad button:active { background: var(--surface-3); }
+.lock-err { color: var(--orange); font-weight: 700; font-size: .88rem; min-height: 1.2em; }
+.lock-zone .btn { width: 100%; }
+body.app-locked .bottom-nav { visibility: hidden; }
