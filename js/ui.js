@@ -140,19 +140,54 @@ export function emptyState(icon, title, text, actionHtml = '') {
 }
 
 // ───────────── Date navigator ─────────────
-export function dateNav(key) {
+export function dateNav(key, { maxFuture = 0 } = {}) {
+  const max = addDays(dateKey(), maxFuture);
   return `<div class="date-nav">
     <button class="icon-btn" data-dn="-1" aria-label="Previous day">‹</button>
-    <button class="date-label" data-dn="0">${esc(friendlyDay(key))}</button>
-    <button class="icon-btn" data-dn="1" ${key >= dateKey() ? 'disabled' : ''} aria-label="Next day">›</button>
+    <button class="date-label ${key > dateKey() ? 'future' : ''}" data-dn="0">${key > dateKey() ? '📅 ' : ''}${esc(friendlyDay(key))}</button>
+    <button class="icon-btn" data-dn="1" ${key >= max ? 'disabled' : ''} aria-label="Next day">›</button>
   </div>`;
 }
 
-export function bindDateNav(el, key, onChange) {
+export function bindDateNav(el, key, onChange, { maxFuture = 0 } = {}) {
+  const max = addDays(dateKey(), maxFuture);
   el.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => {
     const n = Number(b.dataset.dn);
     if (n === 0) { if (key !== dateKey()) onChange(dateKey()); return; }
     const next = addDays(key, n);
-    if (next <= dateKey()) onChange(next);
+    if (next <= max) onChange(next);
   });
+}
+
+// ───────────── Multi-day picker (log food for today, tomorrow, Thursday…) ─────────────
+function chipLabel(k) {
+  const t = dateKey();
+  if (k === t) return 'Today';
+  if (k === addDays(t, 1)) return 'Tomorrow';
+  if (k === addDays(t, -1)) return 'Yesterday';
+  return new Date(k + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'numeric', day: 'numeric' });
+}
+
+/** Chips for today + the next 13 days (plus `initial` if it's in the past). Returns HTML. */
+export function dayChipsHTML(id, initial) {
+  const t = dateKey();
+  const keys = Array.from({ length: 14 }, (_, i) => addDays(t, i));
+  if (initial < t) keys.unshift(initial);
+  return `<div class="field"><span>Which day(s)? <em class="muted" style="text-transform:none;font-style:normal">— tap more than one to plan ahead</em></span>
+    <div class="chips scroll-x day-chips" id="${id}">${keys.map(k => `<button type="button" class="chip ${k === initial ? 'on' : ''}" data-day="${k}">${esc(chipLabel(k))}</button>`).join('')}</div></div>`;
+}
+
+/** Wire up chips; returns a function giving the selected date keys (sorted). */
+export function bindDayChips(root, id) {
+  const wrap = root.querySelector('#' + id);
+  wrap.querySelectorAll('[data-day]').forEach(c => c.onclick = () => {
+    c.classList.toggle('on');
+    if (!wrap.querySelector('.on')) c.classList.add('on'); // always keep at least one day
+  });
+  return () => [...wrap.querySelectorAll('.on')].map(c => c.dataset.day).sort();
+}
+
+export function daysLabel(keys) {
+  const names = keys.map(chipLabel);
+  return names.length <= 2 ? names.join(' & ') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
 }

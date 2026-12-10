@@ -603,3 +603,13 @@ body.can-install .install-only { display: flex; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Planning ahead */
+.date-label.future { color: var(--blue); }
+.plan-banner { background: var(--blue-soft); margin: 0 0 14px; }
+.day-chips { margin-bottom: 4px; padding-bottom: 4px; }
+
+/* Data safety */
+.backup-card { border-color: var(--gold); background: linear-gradient(135deg, var(--gold-soft), transparent), var(--surface); }
+.safety { list-style: none; padding: 0; margin: 8px 0; }
+.safety li { padding: 6px 0; font-size: .9rem; }

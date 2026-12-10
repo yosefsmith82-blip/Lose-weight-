@@ -101,25 +101,85 @@ function migrate(s) {
   return out;
 }
 
-let saveTimer;
+// ───────────── Saving ─────────────
+// Every change is written to localStorage immediately, and mirrored to IndexedDB as a
+// second copy. If one is ever wiped, the other restores it on next launch.
+let mirrorTimer;
 export function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(flush, 50);
+  flush();
   listeners.forEach(fn => { try { fn(state); } catch (e) { console.error(e); } });
 }
 
 export function flush() {
-  clearTimeout(saveTimer);
+  const json = JSON.stringify(state);
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.setItem(KEY, json);
   } catch (e) {
     console.error('Save failed', e);
-    alert('Could not save — your device storage may be full. Export a backup from Profile → Data.');
+    alert('Could not save — your device storage may be full. Export a backup from Profile → Your data.');
   }
+  clearTimeout(mirrorTimer);
+  mirrorTimer = setTimeout(() => idbPut(json), 400);
 }
 
-window.addEventListener('pagehide', flush);
+window.addEventListener('pagehide', () => { flush(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
+// ───────────── IndexedDB mirror ─────────────
+function idb() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('no idb'));
+    const req = indexedDB.open('fitstreak', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbPut(json) {
+  try {
+    const db = await idb();
+    db.transaction('kv', 'readwrite').objectStore('kv').put(json, KEY);
+  } catch { /* mirror is best-effort */ }
+}
+async function idbGet() {
+  try {
+    const db = await idb();
+    return await new Promise(res => {
+      const r = db.transaction('kv').objectStore('kv').get(KEY);
+      r.onsuccess = () => res(r.result || null);
+      r.onerror = () => res(null);
+    });
+  } catch { return null; }
+}
+
+function richness(st) {
+  return st ? Object.keys(st.days || {}).length + (st.workouts || []).length * 2 : 0;
+}
+
+/** On launch: if localStorage was wiped (or is behind) but the IndexedDB copy has data, restore it. */
+export async function restoreFromMirror() {
+  const raw = await idbGet();
+  if (!raw) { idbPut(JSON.stringify(state)); return false; }
+  try {
+    const copy = JSON.parse(raw);
+    if (copy.onboarded && richness(copy) > richness(state)) {
+      state = migrate(copy);
+      flush();
+      return true;
+    }
+  } catch { /* ignore corrupt mirror */ }
+  return false;
+}
+
+/** Ask the browser not to evict our data under storage pressure. */
+export async function requestPersistence() {
+  try {
+    if (navigator.storage?.persist && !(await navigator.storage.persisted())) return await navigator.storage.persist();
+    return true;
+  } catch { return false; }
+}
+
+export function markBackup() { state.lastBackup = Date.now(); flush(); }
 
 export function get() { return state; }
 export function profile() { return state.profile; }

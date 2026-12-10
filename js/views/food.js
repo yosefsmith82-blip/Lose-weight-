@@ -6,14 +6,17 @@ import { FOODS, FOOD_CATEGORIES, MEALS, defaultMeal } from '../data/foods.js';
 import { foodTotals } from '../nutrition.js';
 import { startScan, scanImageFile, lookupBarcode, searchFoods } from '../scanner.js';
 import { ring, barChart } from '../charts.js';
-import { sheet, toast, emptyState, dateNav, bindDateNav } from '../ui.js';
-import { esc, fmtNum, dateKey, uid, debounce, lastNDays, num } from '../utils.js';
+import { sheet, toast, emptyState, dateNav, bindDateNav, dayChipsHTML, bindDayChips, daysLabel } from '../ui.js';
+import { esc, fmtNum, dateKey, addDays, uid, debounce, lastNDays, num, friendlyDay } from '../utils.js';
+
+const MAX_FUTURE = 14; // days ahead you can plan meals
 
 let viewDate = dateKey();
 
 export function render(el, { query }) {
   if (query.get('date')) viewDate = query.get('date');
-  if (viewDate > dateKey()) viewDate = dateKey();
+  if (viewDate > addDays(dateKey(), MAX_FUTURE)) viewDate = dateKey();
+  const isFuture = viewDate > dateKey();
   const p = store.profile();
   const d = store.peekDay(viewDate) || store.emptyDay();
   const t = foodTotals(d.foods);
@@ -23,7 +26,8 @@ export function render(el, { query }) {
   el.innerHTML = `
     <header class="topbar"><h1 class="h-title">Food</h1>
       <button class="btn small ghost" id="history-btn">📊 Trends</button></header>
-    ${dateNav(viewDate)}
+    ${dateNav(viewDate, { maxFuture: MAX_FUTURE })}
+    ${isFuture ? `<div class="callout plan-banner">📅 <b>Planning ahead for ${esc(friendlyDay(viewDate))}.</b> Foods you add here are pre-logged and will count toward that day's calories. Tap the date to jump back to today.</div>` : ''}
 
     <section class="card cal-summary">
       ${ring(t.cal / p.calorieGoal, { size: 132, stroke: 13, color: left < 0 ? 'var(--danger)' : 'var(--orange)', inner: `<b class="xl">${fmtNum(Math.abs(left))}</b><small>${left < 0 ? 'kcal over' : 'kcal left'}</small>` })}
@@ -72,7 +76,7 @@ export function render(el, { query }) {
     </section>
   `;
 
-  bindDateNav(el, viewDate, k => { viewDate = k; window.fsRefresh(); });
+  bindDateNav(el, viewDate, k => { viewDate = k; window.fsRefresh(); }, { maxFuture: MAX_FUTURE });
   el.querySelector('#scan-btn').onclick = () => scanSheet(defaultMealFor(viewDate));
   el.querySelector('#search-btn').onclick = () => addFoodSheet(defaultMealFor(viewDate), 'search');
   el.querySelector('#quick-btn').onclick = () => quickAdd(defaultMealFor(viewDate));
@@ -116,8 +120,10 @@ export function logFood(food, { meal, servings = 1, key = viewDate } = {}) {
   const { id: _id, servings: _sv, meal: _m, t: _t, ...base } = entry;
   s.recentFoods = [{ ...base, sig }, ...s.recentFoods.filter(f => f.sig !== sig)].slice(0, 40);
   store.save();
-  gamify.awardXP(5, 'Food logged', `food:${key}:${s.days[key].foods.length}`);
-  window.fsAfterLog();
+  if (key <= dateKey()) {
+    gamify.awardXP(5, 'Food logged', `food:${key}:${s.days[key].foods.length}`);
+    window.fsAfterLog();
+  }
   return entry;
 }
 
@@ -141,7 +147,8 @@ function editEntry(id) {
         <div id="ee-nut"></div>
         <div class="row gap" style="margin-top:16px">
           <button class="btn danger ghost" id="ee-del">Delete</button>
-          <button class="btn ghost" id="ee-fav">☆ Favorite</button>
+          <button class="btn ghost" id="ee-fav">☆</button>
+          <button class="btn ghost" id="ee-copy">📅 Copy</button>
           <button class="btn primary grow" id="ee-save">Save</button>
         </div>`;
       bindStepper(b, 'ee-sv', v => { servings = v; draw(); });
@@ -156,6 +163,26 @@ function editEntry(id) {
         toast('Removed', { icon: '🗑' });
       };
       b.querySelector('#ee-fav').onclick = () => { addFavorite(f); toast('Added to favorites', { icon: '⭐' }); };
+      b.querySelector('#ee-copy').onclick = () => { close(); copyEntry(f, servings); };
+    },
+  });
+}
+
+function copyEntry(f, servings) {
+  sheet({
+    title: `Copy “${f.name}”`,
+    render(b, close) {
+      b.innerHTML = `<p class="muted small" style="margin-top:0">Pick the days to add this to — great for meal prep like overnight oats.</p>
+        ${dayChipsHTML('cp-days', addDays(viewDate, 1) <= addDays(dateKey(), MAX_FUTURE) ? addDays(viewDate, 1) : dateKey())}
+        <label class="field"><span>Meal</span><select id="cp-meal">${MEALS.map(m => `<option value="${m.id}" ${m.id === f.meal ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label>
+        <button class="btn primary block big" id="cp-go">Copy</button>`;
+      const getDays = bindDayChips(b, 'cp-days');
+      b.querySelector('#cp-go').onclick = () => {
+        const days = getDays();
+        days.forEach(k => logFood(f, { meal: b.querySelector('#cp-meal').value, servings, key: k }));
+        toast(`Copied to ${daysLabel(days)}`, { icon: '📅' });
+        close(); window.fsRefresh();
+      };
     },
   });
 }
@@ -226,7 +253,11 @@ export function productSheet(food, { meal = defaultMeal(), title = 'Add food' } 
           <label class="field grow"><span>Meal</span><select id="ps-meal">${MEALS.map(m => `<option value="${m.id}" ${m.id === meal ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label>
         </div>
         <div id="ps-nut"></div>
+        ${dayChipsHTML('ps-days', viewDate)}
         <button class="btn primary block big" id="ps-add" style="margin-top:14px">Add to log</button>`;
+      const getDays = bindDayChips(b, 'ps-days');
+      const updBtn = () => { const n = getDays().length; b.querySelector('#ps-add').textContent = n > 1 ? `Add to ${n} days` : 'Add to log'; };
+      b.querySelector('#ps-days').addEventListener('click', () => setTimeout(updBtn));
       bindStepper(b, 'ps-sv', v => { servings = v; draw(); });
       b.querySelector('#ps-g').oninput = draw;
       b.querySelectorAll('[data-mode]').forEach(btn => btn.onclick = () => {
@@ -239,8 +270,10 @@ export function productSheet(food, { meal = defaultMeal(), title = 'Add food' } 
       draw();
       b.querySelector('#ps-add').onclick = () => {
         const f = current();
-        const e = logFood(f, { meal: b.querySelector('#ps-meal').value, servings: mode === 'grams' ? 1 : servings });
-        toast(`Added ${e.name} · ${fmtNum(e.cal * e.servings)} kcal`, { icon: '✅' });
+        const days = getDays();
+        let e;
+        days.forEach(k => { e = logFood(f, { meal: b.querySelector('#ps-meal').value, servings: mode === 'grams' ? 1 : servings, key: k }); });
+        toast(days.length > 1 || days[0] !== dateKey() ? `Added ${e.name} to ${daysLabel(days)}` : `Added ${e.name} · ${fmtNum(e.cal * e.servings)} kcal`, { icon: '✅' });
         close(true);
         window.fsRefresh();
       };
@@ -353,13 +386,18 @@ function quickAdd(meal) {
           <label class="field"><span>Fat (g)</span><input type="number" inputmode="decimal" id="qa-f" placeholder="0"></label>
         </div>
         <label class="field"><span>Meal</span><select id="qa-meal">${MEALS.map(m => `<option value="${m.id}" ${m.id === meal ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label>
+        ${dayChipsHTML('qa-days', viewDate)}
         <button class="btn primary block big" id="qa-add">Add</button>`;
+      const getDays = bindDayChips(b, 'qa-days');
       setTimeout(() => b.querySelector('#qa-cal').focus(), 250);
       b.querySelector('#qa-add').onclick = () => {
         const cal = num(b.querySelector('#qa-cal').value);
         if (!cal && !num(b.querySelector('#qa-p').value)) return toast('Enter calories', { icon: '✏️' });
         const p = num(b.querySelector('#qa-p').value) || 0, c = num(b.querySelector('#qa-c').value) || 0, f = num(b.querySelector('#qa-f').value) || 0;
-        logFood({ name: b.querySelector('#qa-name').value.trim() || 'Quick add', serving: '1 entry', cal: cal ?? Math.round(p * 4 + c * 4 + f * 9), protein: p, carbs: c, fat: f, source: 'quick' }, { meal: b.querySelector('#qa-meal').value });
+        const qf = { name: b.querySelector('#qa-name').value.trim() || 'Quick add', serving: '1 entry', cal: cal ?? Math.round(p * 4 + c * 4 + f * 9), protein: p, carbs: c, fat: f, source: 'quick' };
+        const days = getDays();
+        days.forEach(k => logFood(qf, { meal: b.querySelector('#qa-meal').value, key: k }));
+        if (days.length > 1 || days[0] !== dateKey()) toast(`Added to ${daysLabel(days)}`, { icon: '📅' });
         close(); window.fsRefresh();
       };
     },

@@ -6,6 +6,7 @@ import { go } from '../app.js';
 import { PROGRAM_BY_ID, dayMinutes, dayMuscles } from '../data/programs.js';
 import { MUSCLES, EX_BY_ID } from '../data/exercises.js';
 import { foodTotals } from '../nutrition.js';
+import { exportBackup, needsBackupReminder, daysSinceBackup } from '../backup.js';
 import { ring, lineChart } from '../charts.js';
 import { w, wFmt, unit } from '../ui.js';
 import { dateKey, weekStart, addDays, esc, fmtNum, greeting, parseKey } from '../utils.js';
@@ -89,6 +90,13 @@ export function render(el) {
     <div class="xp-bar"><div style="width:${(lv.pct * 100).toFixed(1)}%"></div></div>
     <div class="row between small muted"><span>${fmtNum(s.xp)} XP total</span><span>${fmtNum(lv.span - lv.into)} XP to Lv ${lv.level + 1}</span></div>
   </section>
+
+  ${needsBackupReminder() ? `
+  <section class="card backup-card">
+    <div class="row gap"><span style="font-size:1.8rem">🛟</span>
+      <div class="grow"><b>Back up your progress</b><div class="muted small">${daysSinceBackup() === null ? "You haven't saved a backup yet." : `Last backup ${daysSinceBackup()} days ago.`} Save it to iCloud Drive / Files in case you lose your phone.</div></div></div>
+    <button class="btn primary block" id="backup-now" style="margin-top:10px">Back up now</button>
+  </section>` : ''}
 
   <section class="card gym-week">
     <div class="row between">
@@ -186,6 +194,7 @@ export function render(el) {
   `;
 
   el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+  el.querySelector('#backup-now')?.addEventListener('click', async () => { if (await exportBackup()) window.fsRefresh(); });
   el.querySelector('#start-workout')?.addEventListener('click', () => go('workout?new=1'));
   el.querySelector('#rest-day')?.addEventListener('click', () => {
     store.updateDay(today, dd => { dd.restDay = !dd.restDay; });

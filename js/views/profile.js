@@ -4,6 +4,7 @@ import * as store from '../store.js';
 import { go, applyTheme, promptInstall, isStandalone } from '../app.js';
 import { ACTIVITY, recommend, bmi, bmiLabel } from '../nutrition.js';
 import { editMe } from './friends.js';
+import { exportBackup, daysSinceBackup } from '../backup.js';
 import { sheet, toast, confirmDialog, unit, w, heightDisplay } from '../ui.js';
 import { esc, fmtNum, toKg, fromKg, dateKey } from '../utils.js';
 
@@ -85,11 +86,16 @@ export function render(el) {
     </section>
 
     <section class="card">
-      <h3>🔐 Your data</h3>
-      <p class="muted small">All your data is stored only on this device. Export a backup regularly — especially before switching phones or clearing browser data.</p>
+      <h3>🛟 Your data is safe</h3>
+      <ul class="safety">
+        <li>✅ Saved instantly on this phone every time you enter something — closing the app never loses data.</li>
+        <li>✅ A second backup copy is kept on the phone and restores automatically if the first is ever cleared.</li>
+        <li>${daysSinceBackup() === null ? '⚠️ <b>No backup file yet.</b> Save one to iCloud Drive / Files so you\'re covered if you lose or switch phones.' : `✅ Last backup file: <b>${daysSinceBackup() === 0 ? 'today' : daysSinceBackup() + ' day' + (daysSinceBackup() > 1 ? 's' : '') + ' ago'}</b>`}</li>
+      </ul>
+      <p class="muted small">⚠️ Don't use Safari's "Clear History and Website Data" — it erases website data. Using FitStreak from your home screen icon keeps it safest.</p>
+      <button class="btn primary block" id="export">🛟 Save backup to iCloud / Files</button>
       <div class="row gap wrap">
-        <button class="btn ghost grow" id="export">⬇️ Export backup</button>
-        <label class="btn ghost grow">⬆️ Import backup<input type="file" accept="application/json,.json" id="import" hidden></label>
+        <label class="btn ghost grow">⬆️ Restore from backup file<input type="file" accept="application/json,.json" id="import" hidden></label>
       </div>
       <button class="btn ghost block" id="csv" style="margin-top:8px">📄 Export daily log as CSV (spreadsheet)</button>
       <button class="btn danger ghost block" id="reset" style="margin-top:8px">Erase all data</button>
@@ -139,7 +145,7 @@ export function render(el) {
     if (!(await promptInstall())) toast('Use the steps below to add it to your home screen', { icon: '📲' });
   });
 
-  el.querySelector('#export').onclick = () => download(`fitstreak-backup-${dateKey()}.json`, store.exportJSON(), 'application/json');
+  el.querySelector('#export').onclick = async () => { if (await exportBackup()) window.fsRefresh(); };
   el.querySelector('#csv').onclick = () => download(`fitstreak-log-${dateKey()}.csv`, toCSV(), 'text/csv');
   el.querySelector('#import').onchange = async (e) => {
     const file = e.target.files[0];

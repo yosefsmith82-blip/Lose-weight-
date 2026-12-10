@@ -41,8 +41,8 @@ export function render(el) {
         <div class="row gap"><div class="avatar">${esc(me.emoji)}</div><div><b>${esc(me.name)}</b> <span class="muted small">(you)</span><div class="muted small">${fmtNum(fr.stepsOn(me, today))} steps today</div></div></div>
         <button class="btn small ghost" id="edit-me">Edit</button>
       </div>
-      <button class="btn primary block" id="share">📤 Share my steps with friends</button>
-      <p class="muted small" style="margin-bottom:0">Send your link to a friend. When they open it (with FitStreak installed), you'll be added to their leaderboard. Re-share any time to update your step count.</p>
+      <button class="btn primary block" id="share">📤 Invite a friend (send my link)</button>
+      <p class="muted small" style="margin-bottom:0">Text your link to a friend — tapping it adds you to their leaderboard. Ask them to send theirs back so you see them too. Re-send your link any time to update your step count on their phone.</p>
     </section>
 
     ${s.friends.length ? `
@@ -95,30 +95,49 @@ function timeAgo(t) {
   return `${d} day${d > 1 ? 's' : ''} ago`;
 }
 
-async function shareMine() {
+export async function shareMine() {
   const p = store.profile();
   if (!p.name) { await editMe(); if (!store.profile().name) return; }
   const link = fr.myShareLink();
   const code = fr.myShareCode();
-  const text = `Add me on FitStreak and let's compete on steps! 👟 (Only steps are shared.)`;
+  const text = `Add me on FitStreak and let's compete on steps! 👟\nTap the link to add me (only steps are shared). On iPhone, open it in Safari and tap Share → Add to Home Screen to install the app.`;
   if (navigator.share) {
-    try { await navigator.share({ title: 'FitStreak — add me', text, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ title: 'Add me on FitStreak', text, url: link }); toast('Link sent! They\'ll be added when you open theirs.', { icon: '🤝' }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   sheet({
-    title: 'Share my steps',
+    title: 'Invite a friend',
     render(b) {
       b.innerHTML = `
-        <p class="muted small" style="margin-top:0">Send this link (or the code) to a friend. It contains <b>only</b> your name, avatar and daily step counts for the last 30 days.</p>
-        <label class="field"><span>Link</span><textarea readonly rows="3" id="sh-link">${esc(link)}</textarea></label>
+        <p class="muted small" style="margin-top:0">Text this link to a friend. When they tap it, you're added to their friends list automatically — even if they've never used FitStreak. It contains <b>only</b> your name, avatar and daily steps.</p>
+        <label class="field"><span>Your invite link</span><textarea readonly rows="3" id="sh-link">${esc(link)}</textarea></label>
         <button class="btn primary block" id="sh-copy-link">📋 Copy link</button>
-        <label class="field" style="margin-top:12px"><span>Or code</span><textarea readonly rows="3" id="sh-code">${esc(code)}</textarea></label>
-        <button class="btn ghost block" id="sh-copy-code">📋 Copy code</button>`;
+        <a class="btn ghost block" href="sms:?&body=${encodeURIComponent(text + '\n' + link)}">💬 Send as text message</a>
+        <details style="margin-top:12px"><summary class="muted small">Show code instead</summary>
+        <textarea readonly rows="3" id="sh-code">${esc(code)}</textarea>
+        <button class="btn ghost block" id="sh-copy-code">📋 Copy code</button></details>`;
       const copy = async (txt) => {
-        try { await navigator.clipboard.writeText(txt); toast('Copied!', { icon: '📋' }); }
-        catch { toast('Select the text and copy it manually', { icon: '✏️' }); }
+        try { await navigator.clipboard.writeText(txt); toast('Copied! Paste it in a text to your friend.', { icon: '📋' }); }
+        catch { b.querySelector('#sh-link').select(); toast('Select the text and copy it manually', { icon: '✏️' }); }
       };
       b.querySelector('#sh-copy-link').onclick = () => copy(`${text}\n${link}`);
       b.querySelector('#sh-copy-code').onclick = () => copy(code);
+    },
+  });
+}
+
+/** Shown after opening a friend's link: confirm and ask to send your link back. */
+export function friendAddedPrompt(friend, isNew) {
+  sheet({
+    title: '',
+    render(b, close) {
+      b.innerHTML = `<div class="celebrate">
+        <div class="celebrate-icon">${esc(friend.emoji)}</div>
+        <h2>${isNew ? `${esc(friend.name)} is now your friend!` : `${esc(friend.name)}'s steps updated`}</h2>
+        <p class="muted">You can see ${esc(friend.name)}'s steps on your leaderboard.${isNew ? ` To show up on <b>their</b> leaderboard too, send your link back.` : ''}</p>
+        ${isNew ? '<button class="btn primary block big" id="fa-back">📤 Send my link back</button>' : ''}
+        <button class="btn ghost block" id="fa-later">${isNew ? 'Maybe later' : 'Got it'}</button></div>`;
+      b.querySelector('#fa-back')?.addEventListener('click', () => { close(); shareMine(); });
+      b.querySelector('#fa-later').onclick = () => { close(); window.fsRefresh(); };
     },
   });
 }

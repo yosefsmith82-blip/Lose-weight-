@@ -5,6 +5,7 @@ import * as gamify from './gamify.js';
 import { $, $$, dateKey } from './utils.js';
 import { toast, celebrate } from './ui.js';
 import { addFriend } from './friends.js';
+import { friendAddedPrompt } from './views/friends.js';
 
 import * as home from './views/home.js';
 import * as train from './views/train.js';
@@ -45,12 +46,14 @@ function parseHash() {
 function render() {
   // Friend invite links: index.html#add=CODE
   if (location.hash.startsWith('#add=')) {
-    const code = location.hash.slice(5);
+    const code = decodeURIComponent(location.hash.slice(5));
     history.replaceState(null, '', location.pathname + location.search + '#/friends');
     try {
-      const { friend, isNew } = addFriend(decodeURIComponent(code));
-      toast(isNew ? `${friend.name} added as a friend!` : `${friend.name}'s steps updated`, { icon: '🤝' });
-      gamify.checkAchievements().forEach(a => toast(`Achievement: ${a.name}`, { icon: a.icon }));
+      const { friend, isNew } = addFriend(code);
+      gamify.checkAchievements();
+      // New users finish setup first, then see the "send yours back" prompt.
+      if (store.get().onboarded) setTimeout(() => friendAddedPrompt(friend, isNew), 300);
+      else { store.get().pendingFriendPrompt = { id: friend.id, isNew }; store.save(); }
     } catch (e) { toast(e.message, { type: 'error', icon: '⚠️' }); }
   }
 
@@ -110,13 +113,16 @@ export function afterLog() {
 window.fsAfterLog = afterLog;
 
 // ───────────── Boot ─────────────
-function boot() {
+async function boot() {
+  const restored = await store.restoreFromMirror();
+  store.requestPersistence();
   applyTheme();
   window.addEventListener('hashchange', render);
   gamify.reconcile();
   const s = store.get();
   render();
 
+  if (restored) toast('Your data was restored from the backup copy on this phone', { icon: '🛟', ms: 4500 });
   if (s._freezeNotice) {
     toast(`Streak freeze used for ${s._freezeNotice} missed day${s._freezeNotice > 1 ? 's' : ''}. Your streak is safe! 🧊`, { icon: '🧊', ms: 4500 });
     delete s._freezeNotice; store.save();
@@ -126,7 +132,15 @@ function boot() {
     delete s._freezeEarned; store.save();
   }
 
-  if (!s.onboarded) runOnboarding().then(() => refresh());
+  if (!s.onboarded) runOnboarding().then(() => {
+    refresh();
+    const pend = store.get().pendingFriendPrompt;
+    if (pend) {
+      delete store.get().pendingFriendPrompt; store.save();
+      const f = store.get().friends.find(x => x.id === pend.id);
+      if (f) setTimeout(() => friendAddedPrompt(f, pend.isNew), 400);
+    }
+  });
 
   // Re-check streaks when the app comes back to the foreground on a new day.
   document.addEventListener('visibilitychange', () => {
