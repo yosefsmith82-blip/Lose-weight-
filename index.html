@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FitStreak</title>
+  <meta name="description" content="Gym workouts, calorie & protein tracking with barcode scanner, body log, streaks and friends.">
+  <meta name="theme-color" content="#131f24">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FitStreak">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <main id="view" class="view" aria-live="polite">
+    <div class="boot"><div class="ob-flame">🔥</div><p class="muted">Loading FitStreak…</p></div>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Main">
+    <a href="#/home" class="nav-item" data-nav="home"><span class="ni">🏠</span><span>Home</span></a>
+    <a href="#/train" class="nav-item" data-nav="train"><span class="ni">🏋️</span><span>Train</span><i id="nav-workout-badge" class="nav-badge" hidden></i></a>
+    <a href="#/food" class="nav-item" data-nav="food"><span class="ni">🍎</span><span>Food</span></a>
+    <a href="#/log" class="nav-item" data-nav="log"><span class="ni">📋</span><span>Body</span></a>
+    <a href="#/friends" class="nav-item" data-nav="friends"><span class="ni">🤝</span><span>Friends</span></a>
+  </nav>
+
+  <div id="toasts" class="toasts" aria-live="assertive"></div>
+
+  <noscript><p style="padding:20px">FitStreak needs JavaScript enabled.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

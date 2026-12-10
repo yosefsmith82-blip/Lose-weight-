@@ -1,0 +1,175 @@
+// App shell: router, bottom nav, global listeners, service worker.
+
+import * as store from './store.js';
+import * as gamify from './gamify.js';
+import { $, $$, dateKey } from './utils.js';
+import { toast, celebrate } from './ui.js';
+import { addFriend } from './friends.js';
+
+import * as home from './views/home.js';
+import * as train from './views/train.js';
+import * as session from './views/session.js';
+import * as food from './views/food.js';
+import * as log from './views/log.js';
+import * as friends from './views/friends.js';
+import * as profile from './views/profile.js';
+import * as progress from './views/progress.js';
+import { runOnboarding } from './views/onboarding.js';
+
+const ROUTES = {
+  home: { view: home, nav: 'home', title: 'Home' },
+  train: { view: train, nav: 'train', title: 'Train' },
+  workout: { view: session, nav: null, title: 'Workout', immersive: true },
+  food: { view: food, nav: 'food', title: 'Food' },
+  log: { view: log, nav: 'log', title: 'Body' },
+  friends: { view: friends, nav: 'friends', title: 'Friends' },
+  profile: { view: profile, nav: null, title: 'Profile' },
+  progress: { view: progress, nav: null, title: 'Progress' },
+};
+
+let current = null;
+
+export function go(path) {
+  if (location.hash === '#/' + path) render();
+  else location.hash = '#/' + path;
+}
+window.fsGo = go;
+
+function parseHash() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [path, query = ''] = h.split('?');
+  const [name, ...rest] = path.split('/');
+  return { name: name || 'home', params: rest, query: new URLSearchParams(query) };
+}
+
+function render() {
+  // Friend invite links: index.html#add=CODE
+  if (location.hash.startsWith('#add=')) {
+    const code = location.hash.slice(5);
+    history.replaceState(null, '', location.pathname + location.search + '#/friends');
+    try {
+      const { friend, isNew } = addFriend(decodeURIComponent(code));
+      toast(isNew ? `${friend.name} added as a friend!` : `${friend.name}'s steps updated`, { icon: '🤝' });
+      gamify.checkAchievements().forEach(a => toast(`Achievement: ${a.name}`, { icon: a.icon }));
+    } catch (e) { toast(e.message, { type: 'error', icon: '⚠️' }); }
+  }
+
+  const { name, params, query } = parseHash();
+  const route = ROUTES[name] || ROUTES.home;
+  try { current?.view.unmount?.(); } catch (e) { console.error(e); }
+  current = route;
+
+  document.body.classList.toggle('immersive', !!route.immersive);
+  $$('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.nav === route.nav));
+  document.title = `${route.title} · FitStreak`;
+
+  const main = $('#view');
+  main.innerHTML = '';
+  main.className = `view view-${name}`;
+  route.view.render(main, { params, query });
+  window.scrollTo(0, 0);
+  updateNavBadges();
+}
+
+function updateNavBadges() {
+  const s = store.get();
+  const badge = $('#nav-workout-badge');
+  if (badge) badge.hidden = !s.activeWorkout;
+}
+
+/** Re-render the current view (used after data changes from sheets). */
+export function refresh() {
+  if (!current) return;
+  const { params, query } = parseHash();
+  const main = $('#view');
+  const y = window.scrollY;
+  try { current.view.unmount?.(); } catch (e) { console.error(e); }
+  main.innerHTML = '';
+  current.view.render(main, { params, query });
+  window.scrollTo(0, y);
+  updateNavBadges();
+}
+window.fsRefresh = refresh;
+
+// ───────────── Global XP / achievements feedback ─────────────
+gamify.onXp(({ amount, reason, levelUp }) => {
+  if (amount >= 5 && !reason.startsWith('Achievement') && !reason.startsWith('Daily quest') && !reason.startsWith('Hit') && !reason.startsWith('Walk') && !reason.startsWith('Drink')) toast(`+${amount} XP · ${reason}`, { icon: '⭐', ms: 2000 });
+  if (levelUp) {
+    const lv = gamify.levelFromXp(store.get().xp);
+    setTimeout(() => celebrate({ icon: '🆙', title: `Level ${levelUp}!`, subtitle: `You're now a ${lv.name}. Keep stacking wins.` }), 600);
+  }
+});
+
+/** Call after any logging action: settles quests, achievements, streak freezes. */
+export function afterLog() {
+  gamify.settleQuests();
+  const newly = gamify.checkAchievements();
+  newly.forEach((a, i) => setTimeout(() => toast(`Achievement unlocked: ${a.name}`, { icon: a.icon, ms: 3500 }), 400 + i * 700));
+  gamify.reconcile();
+}
+window.fsAfterLog = afterLog;
+
+// ───────────── Boot ─────────────
+function boot() {
+  applyTheme();
+  window.addEventListener('hashchange', render);
+  gamify.reconcile();
+  const s = store.get();
+  render();
+
+  if (s._freezeNotice) {
+    toast(`Streak freeze used for ${s._freezeNotice} missed day${s._freezeNotice > 1 ? 's' : ''}. Your streak is safe! 🧊`, { icon: '🧊', ms: 4500 });
+    delete s._freezeNotice; store.save();
+  }
+  if (s._freezeEarned) {
+    toast('You earned a streak freeze for your 7-day run! 🧊', { icon: '🧊', ms: 4000 });
+    delete s._freezeEarned; store.save();
+  }
+
+  if (!s.onboarded) runOnboarding().then(() => refresh());
+
+  // Re-check streaks when the app comes back to the foreground on a new day.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && store.get().lastSeen !== dateKey()) { gamify.reconcile(); refresh(); }
+  });
+
+  setupInstallPrompt();
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW registration failed', e));
+  }
+}
+
+export function applyTheme() {
+  const t = store.profile().theme || 'dark';
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#f7f7f7' : '#131f24');
+}
+
+// ───────────── Install prompt (Android / desktop Chrome) ─────────────
+let deferredPrompt = null;
+function setupInstallPrompt() {
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.body.classList.add('can-install');
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    document.body.classList.remove('can-install');
+    toast('FitStreak installed! Find it on your home screen.', { icon: '📲' });
+  });
+}
+
+export async function promptInstall() {
+  if (!deferredPrompt) return false;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  return true;
+}
+
+export function isStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+boot();
